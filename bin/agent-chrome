@@ -5,7 +5,8 @@
 // daemon. Every call connects, acts, reports what changed, and disconnects.
 // See README.md for the why, and `agent-chrome help` for the commands.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { text as readText } from "node:stream/consumers";
+import { writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
 import { join, resolve as resolvePath, dirname } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { CDP, AgentChromeError, sleep } from "../lib/cdp.mjs";
@@ -107,7 +108,7 @@ function tokenize(line) {
 
 const readStdin = () => {
   if (process.stdin.isTTY) throw new AgentChromeError("nothing on stdin");
-  return readFileSync(0, "utf8");
+  return readText(process.stdin);
 };
 
 // ---------------------------------------------------------------------------
@@ -644,7 +645,7 @@ const COMMANDS = {
     const page = await ctx.page();
     const node = await ctx.resolve(page, args[0]);
     if (node.pt) throw new AgentChromeError("secret needs an element, not coordinates");
-    let secret = readStdin().replace(/\r?\n$/, "");
+    let secret = (await readStdin()).replace(/\r?\n$/, "");
     if (!secret) throw new AgentChromeError("empty secret on stdin");
     await ctx.willMutate(page);
     ctx.hideText = true;
@@ -715,7 +716,7 @@ const COMMANDS = {
     const main = takeFlag(args, "--main");
     const max = Number(takeOpt(args, "--max") || 4000);
     let src = args.join(" ");
-    if (src === "-" || src === "") src = readStdin();
+    if (src === "-" || src === "") src = await readStdin();
     const page = await ctx.page();
     ctx.mutated = false; // an eval is not reported as a page action; say so explicitly if it changes things
     let v;
@@ -1011,7 +1012,7 @@ async function main() {
   try {
     await ctx.sync();
     if (name === "run") {
-      const lines = readStdin().split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+      const lines = (await readStdin()).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
       if (!lines.length) throw new AgentChromeError("agent-chrome run: no commands on stdin");
       for (const [i, line] of lines.entries()) {
         const tokens = tokenize(line);
