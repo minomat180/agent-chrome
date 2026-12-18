@@ -36,6 +36,7 @@ const HELP = `agent-chrome - drive the agent's logged-in Chrome (one tab per ses
   agent-chrome get url|title|value <t>|attr <t> <name>|count <css>
   agent-chrome wait <ms> | text <s> | gone <s> | sel <css> | url <part> | load   [--timeout MS]
   agent-chrome shot [file] [--full] [--el <target>]     screenshot to a file (never inline)
+  agent-chrome audio <file.webm> [--seconds N]          record playing media (default 5s, max 60s)
   agent-chrome back | forward | reload
   agent-chrome tabs | tab new [url] | tab use <id> | tab close [id]
   agent-chrome run                        batch: one command per line on STDIN, stops at first error
@@ -415,6 +416,38 @@ async function select(page, node, want) {
 // ---------------------------------------------------------------------------
 // commands
 
+// Runs in the tab's isolated world. Capture only the selected media element,
+// never the microphone, the desktop or another session's tab.
+async function recordAudio(seconds) {
+  const playing = [...document.querySelectorAll("audio,video")].filter(el => !el.paused && !el.ended && !el.srcObject);
+  if (!playing.length) throw new Error("start playback of an audio or video file in the main frame first");
+  if (playing.length > 1) throw new Error("multiple media elements playing, pause the others first");
+  const stream = playing[0].captureStream();
+  try {
+    const tracks = stream.getAudioTracks();
+    if (!tracks.length) throw new Error("no capturable audio track");
+    const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType: "audio/webm;codecs=opus" });
+    const chunks = [];
+    await new Promise((resolve, reject) => {
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.start();
+      const timer = setTimeout(() => recorder.stop(), seconds * 1000);
+      recorder.onstop = () => { clearTimeout(timer); resolve(); };
+      recorder.onerror = e => { clearTimeout(timer); reject(e.error); };
+    });
+    const clip = new Blob(chunks);
+    if (!clip.size) throw new Error("no audio captured");
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(clip);
+    });
+  } finally {
+    for (const track of stream.getTracks()) track.stop();
+  }
+}
+
 const COMMANDS = {
   async open(ctx, args) {
     let url = need(args[0], "open <url>");
@@ -741,6 +774,18 @@ const COMMANDS = {
       await page.settle();
     } else throw new AgentChromeError(`unknown: wait ${what}`, "wait <ms> | text <s> | gone <s> | sel <css> | url <part> | load");
     return done();
+  },
+
+  async audio(ctx, args) {
+    const seconds = Number(takeOpt(args, "--seconds") ?? 5);
+    if (!(seconds >= 1 && seconds <= 60)) throw new AgentChromeError("--seconds must be between 1 and 60");
+    if (args.length !== 1 || !/\.webm$/i.test(args[0])) throw new AgentChromeError("usage: agent-chrome audio <file.webm> [--seconds N]");
+    const file = resolvePath(args[0].replace(/^~(?=\/|$)/, homedir()));
+    const page = await ctx.page();
+    const data = await page.eval(`(${recordAudio})(${seconds})`, { timeout: seconds * 1000 + 10000 });
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, Buffer.from(data, "base64"), { mode: 0o600, flag: "wx" });
+    return `saved ${file}`;
   },
 
   async shot(ctx, args) {

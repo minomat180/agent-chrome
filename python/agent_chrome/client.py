@@ -183,6 +183,12 @@ class AgentChrome:
     def count(self, css: str) -> int:
         return int(self.call("get", "count", css).split()[0])
 
+    def audio(self, file: PathLike, seconds: float = 5) -> Path:
+        """Save audio from a playing media element to a new WebM file."""
+        path = Path(os.fspath(file)).expanduser().resolve()
+        self.call("audio", str(path), "--seconds", seconds)
+        return path
+
     def shot(self, file: Optional[PathLike] = None, full: bool = False, element: Optional[str] = None) -> Path:
         """Save a screenshot and return its path."""
         if file is None:
