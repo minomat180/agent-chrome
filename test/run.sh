@@ -32,6 +32,12 @@ trap cleanup EXIT
 
 test/serve-fixture.sh >/dev/null
 agent-chrome-ctl start >/dev/null || { echo "could not start the test browser"; exit 1; }
+if [ "$(uname -s)" = Darwin ]; then
+  # Never play the test tone through an unmuted browser.
+  ps -ww -p "$(cat "$AGENT_CHROME_HOME/chrome.pid")" -o command= | grep -Eq '(^| )--mute-audio( |$)' \
+    || { echo "test Chrome launched without --mute-audio"; exit 1; }
+  ok
+fi
 
 # --- lifecycle ---------------------------------------------------------------
 has  "status: no tab"            "none yet"                  agent-chrome status

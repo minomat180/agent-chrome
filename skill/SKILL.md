@@ -56,6 +56,7 @@ EOF
 | JavaScript | `agent-chrome eval '<js>'` (add `--main` to see the page's own JS globals; `-` reads stdin) |
 | Wait | `agent-chrome wait text "..."` · `gone "..."` · `sel <css>` · `url <part>` · `load` · `1500` |
 | Screenshot | `agent-chrome shot [file]` (`--full`, `--el <target>`) - saved to a file, never inline |
+| Listen to media | Start playback, then `agent-chrome audio clip.webm --seconds 5` and analyze the local clip. Use a new path. |
 | Tabs | `agent-chrome tabs` · `agent-chrome tab new [url]` · `agent-chrome tab use <id>` · `agent-chrome tab close` |
 | Finish | `agent-chrome close` (closes this session's tabs - do this when the task is done) |
 
@@ -63,6 +64,11 @@ EOF
 anything with spaces or shell characters.
 
 ## Things to know
+
+- On macOS, agent Chrome runs with silent speaker and headphone output. Leave
+  the Mac volume alone. Audio capture is on demand (1–60 seconds) and needs
+  one playing audio or video file in the main frame. Cross-origin or protected
+  media may block capture. It does not capture the microphone or desktop.
 
 - **Refs** stay valid while their element exists, across re-renders. They reset
   when the page navigates - the report after the navigation lists the new ones.

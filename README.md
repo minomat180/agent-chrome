@@ -113,6 +113,7 @@ There is no build step.
 | `agent-chrome click`, `fill`, `select`, `check`, `hover` | act on a ref, `text=Label`, a CSS selector or `x,y`, then report what changed |
 | `agent-chrome press <key>`, `type <text>` | keys and text to whatever has focus |
 | `agent-chrome text`, `read`, `get`, `shot` | read the page or one element, or save a screenshot to a file |
+| `agent-chrome audio clip.webm --seconds 5` | save audio from a playing video or audio element to a new file |
 | `agent-chrome secret <target>` | type a secret from stdin into a field, never echoed |
 | `agent-chrome run` | run a batch of commands from stdin, stopping at the first error |
 | `agent-chrome help` | every command and flag |
@@ -230,6 +231,18 @@ and `background` un-minimise and minimise it without a restart, so tabs and
 session cookies survive. `lib/unload-guard.mjs` accepts "Leave site?" dialogs,
 which otherwise blocked logout and shutdown behind a window nobody could see. I
 start it at login with a LaunchAgent that runs `agent-chrome-ctl start`.
+
+The agent's Chrome starts with `--mute-audio` in both visible and background
+mode. Pages keep playing silently. Other apps and the Mac's volume are unchanged.
+For an already running browser, check `agent-chrome tabs` before restarting it
+to apply the flag. A restart closes every session's tabs.
+
+For analysis, start playback and run `agent-chrome audio clip.webm --seconds 5`
+or `b.audio("clip.webm", seconds=5)` in Python. Capture is on demand, lasts
+1–60 seconds and saves only audio (WebM/Opus). It needs one playing audio or
+video file in the main frame. Browser restrictions can prevent capture of
+cross-origin or protected media. This does not record desktop sound, microphone
+input, other tabs or independent Web Audio effects.
 
 ## How it works
 
