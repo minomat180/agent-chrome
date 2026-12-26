@@ -129,7 +129,17 @@ On macOS the logins are vault entries named `pw.*` (the `vault` skill lists them
 The vault's `logins.tsv` (see the `vault` skill) maps each name to its URL and username
 (no passwords in it), so look the username up there for `agent-chrome fill`.
 
-(On the Linux machine the web logins are in the iPod vault; same command.)
+On Linux (minomatNix) there are no `pw.*` entries: web logins come from the
+iPod vault. List labels (labels only, e.g. `firefox/github.com`; column 2 is the
+username), then pipe one password into the field:
+
+```
+age -d -i <(secret-tool lookup service ipod-vault key age-identity) ~/.ipod-vault/vault.age | awk -F'\t' 'NF>=4 && $1!~/^#/ {print $1}'
+set -o pipefail; age -d -i <(secret-tool lookup service ipod-vault key age-identity) ~/.ipod-vault/vault.age | awk -F'\t' -v l=LABEL '$1==l {p=$3} END {if (p=="") exit 1; printf "%s", p}' | AGENT_CHROME_SESSION=<key> agent-chrome secret "#password"
+```
+
+Each machine has its own signed-in agent Chrome. Do browser work on the machine
+that needs the result: no unattended channel carries a secret between them.
 
 `<key>` is the `session:` line of `agent-chrome status` (the vault runs outside this
 shell, so it has to be told which session's tab to type into). Fill the
